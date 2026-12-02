@@ -670,10 +670,10 @@ namespace Oxide.Patcher.Docs
 
                 if (currentArg.HasInterfaces)
                 {
-                    foreach (TypeReference interfaceType in currentArg.Interfaces)
+                    foreach (InterfaceImplementation implementation in currentArg.Interfaces)
                     {
                         TypeDefinition previous = currentArg;
-                        currentArg = interfaceType.Resolve();
+                        currentArg = implementation.InterfaceType.Resolve();
 
                         if (GetMember(originalMethod, ref currentArg, target, out unresolvedTypeRef))
                         {
@@ -690,9 +690,16 @@ namespace Oxide.Patcher.Docs
                     string scopeName = baseType.Scope.Name;
 
                     string baseTypePath = $"{_targetDirectory}\\{scopeName}{(scopeName.EndsWith(".dll") ? "" : ".dll")}";
-                    AssemblyDefinition baseTypeAssembly = AssemblyDefinition.ReadAssembly(new MemoryStream(File.ReadAllBytes(baseTypePath)));
+                    if (File.Exists(baseTypePath))
+                    {
+                        AssemblyDefinition baseTypeAssembly = AssemblyDefinition.ReadAssembly(new MemoryStream(File.ReadAllBytes(baseTypePath)), new ReaderParameters { AssemblyResolver = new Patching.PatcherAssemblyResolver(_targetDirectory) });
 
-                    currentArg = baseTypeAssembly.MainModule.Types.Single(x => x.FullName == baseType.FullName);
+                        currentArg = baseTypeAssembly.MainModule.Types.Single(x => x.FullName == baseType.FullName);
+                    }
+                    else
+                    {
+                        currentArg = baseType.Resolve();
+                    }
                 }
                 else
                 {

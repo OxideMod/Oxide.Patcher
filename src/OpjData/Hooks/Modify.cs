@@ -325,7 +325,7 @@ namespace Oxide.Patcher.Hooks
 
                         foreach (GenericParameter genericArgument in method.DeclaringType.GenericParameters)
                         {
-                            genericFieldType.GenericArguments.Add(genericArgument.Constraints[0]);
+                            genericFieldType.GenericArguments.Add(genericArgument.Constraints[0].ConstraintType);
                         }
                     }
 
@@ -341,7 +341,7 @@ namespace Oxide.Patcher.Hooks
 
                     FieldReference fieldReference = new FieldReference(fieldData[2], fieldDefinition.FieldType, genericFieldType ?? (TypeReference)fieldType);
 
-                    Instruction = Instruction.Create(opcode, method.Module.Import(fieldReference));
+                    Instruction = Instruction.Create(opcode, method.Module.ImportReference(fieldReference));
 
                     break;
                 }
@@ -524,7 +524,7 @@ namespace Oxide.Patcher.Hooks
                         methodMethod.DeclaringType = methodType;
                     }
 
-                    Instruction = Instruction.Create(opcode, method.Module.Import(methodMethod));
+                    Instruction = Instruction.Create(opcode, method.Module.ImportReference(methodMethod));
                     break;
 
                 case OpType.Generic:
@@ -572,7 +572,7 @@ namespace Oxide.Patcher.Hooks
 
                         typeType = generic;
                     }
-                    Instruction = Instruction.Create(opcode, method.Module.Import(typeType));
+                    Instruction = Instruction.Create(opcode, method.Module.ImportReference(typeType));
                     break;
 
                 default:
@@ -584,16 +584,15 @@ namespace Oxide.Patcher.Hooks
         private TypeDefinition GetType(string assemblyName, string typeName, Patching.Patcher patcher)
         {
             string targetDir = patcher != null ? patcher.PatchProject.TargetDirectory : (PatcherForm.MainForm?.CurrentProject ?? Program.PatchProject).TargetDirectory;
-            DefaultAssemblyResolver resolver = new DefaultAssemblyResolver();
-            resolver.AddSearchDirectory(targetDir);
-            string filename = Path.Combine(targetDir, assemblyName.Replace(".dll", "") + ".dll");
-            AssemblyDefinition assem = AssemblyDefinition.ReadAssembly(filename, new ReaderParameters { AssemblyResolver = resolver });
+            PatcherAssemblyResolver resolver = new PatcherAssemblyResolver(targetDir);
+            string filename = PatcherAssemblyResolver.FindAssemblyFile(targetDir, assemblyName.Replace(".dll", ""));
+            AssemblyDefinition assem = AssemblyDefinition.ReadAssembly(filename, new ReaderParameters { AssemblyResolver = resolver, InMemory = true });
             if (assem == null)
             {
                 ShowMessage($"The Assembly '{assemblyName}' for '{Name}' could not be found!", "Missing Assembly", patcher);
                 return null;
             }
-            TypeDefinition type = assem.MainModule.GetType(typeName);
+            TypeDefinition type = PatcherAssemblyResolver.FindType(assem.MainModule, typeName);
             if (type == null)
             {
                 ShowMessage($"The Type '{typeName}' for '{Name}' could not be found!", "Missing Type", patcher);
@@ -604,7 +603,7 @@ namespace Oxide.Patcher.Hooks
 
         private TypeReference GetTypeDefinition(AssemblyDefinition assembly, string typeString, Patching.Patcher patcher)
         {
-            TypeReference typeDefinition = assembly.MainModule.GetType(typeString);
+            TypeReference typeDefinition = PatcherAssemblyResolver.FindType(assembly.MainModule, typeString);
             if (typeDefinition != null)
             {
                 return typeDefinition;
@@ -614,7 +613,7 @@ namespace Oxide.Patcher.Hooks
             int end = typeString.IndexOf(']');
             if (start >= 0 && end >= 0 && start < end)
             {
-                typeDefinition = assembly.MainModule.GetType(typeString.Substring(0, start));
+                typeDefinition = PatcherAssemblyResolver.FindType(assembly.MainModule, typeString.Substring(0, start));
                 if (typeDefinition == null)
                 {
                     return null;
@@ -663,8 +662,7 @@ namespace Oxide.Patcher.Hooks
 
             string targetDir = patcher != null ? patcher.PatchProject.TargetDirectory : (PatcherForm.MainForm?.CurrentProject ?? Program.PatchProject).TargetDirectory;
 
-            DefaultAssemblyResolver resolver = new DefaultAssemblyResolver();
-            resolver.AddSearchDirectory(targetDir);
+            PatcherAssemblyResolver resolver = new PatcherAssemblyResolver(targetDir);
 
             string assemblyNameWithoutExtension = Path.GetFileNameWithoutExtension(assemblyName);
             string assemblyNameWithoutExtensionOriginal = assemblyNameWithoutExtension + "_Original";
@@ -673,9 +671,8 @@ namespace Oxide.Patcher.Hooks
                 assemblyNameWithoutExtension = assemblyNameWithoutExtensionOriginal;
             }
 
-            string file = $"{assemblyNameWithoutExtension}{Path.GetExtension(assemblyName)}";
-            string filename = Path.Combine(targetDir, file);
-            return AssemblyDefinition.ReadAssembly(filename, new ReaderParameters { AssemblyResolver = resolver });
+            string filename = PatcherAssemblyResolver.FindAssemblyFile(targetDir, assemblyNameWithoutExtension);
+            return AssemblyDefinition.ReadAssembly(filename, new ReaderParameters { AssemblyResolver = resolver, InMemory = true });
         }
     }
 }

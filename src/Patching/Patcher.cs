@@ -111,7 +111,8 @@ namespace Oxide.Patcher.Patching
 
             ReaderParameters readerParams = new ReaderParameters
             {
-                AssemblyResolver = new PatcherAssemblyResolver(PatchProject.TargetDirectory)
+                AssemblyResolver = new PatcherAssemblyResolver(PatchProject.TargetDirectory),
+                MetadataImporterProvider = new FacadeImporterProvider()
             };
 
             DateTime now = DateTime.Now;
@@ -221,7 +222,8 @@ namespace Oxide.Patcher.Patching
 
             ReaderParameters readerParams = new ReaderParameters
             {
-                AssemblyResolver = new PatcherAssemblyResolver(PatchProject.TargetDirectory)
+                AssemblyResolver = new PatcherAssemblyResolver(PatchProject.TargetDirectory),
+                MetadataImporterProvider = new FacadeImporterProvider()
             };
 
             foreach (Manifest manifest in PatchProject.Manifests)
@@ -340,7 +342,7 @@ namespace Oxide.Patcher.Patching
 
                 FieldDefinition newField = new FieldDefinition(field.Name,
                     FieldAttributes.Public | FieldAttributes.NotSerialized,
-                    assemblyDefinition.MainModule.Import(def.GetTypeReference()));
+                    assemblyDefinition.MainModule.ImportReference(def.GetTypeReference()));
 
                 TypeDefinition target = assemblyDefinition.MainModule.GetType(field.TypeName);
                 target.Fields.Add(newField);

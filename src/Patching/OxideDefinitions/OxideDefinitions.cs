@@ -31,7 +31,7 @@ namespace Oxide.Patcher.Patching.OxideDefinitions
                     return false;
                 }
 
-                TypeDefinition targetType = targetAssembly.MainModule.GetType(typeData[1].Trim());
+                TypeDefinition targetType = PatcherAssemblyResolver.FindType(targetAssembly.MainModule, typeData[1].Trim());
                 if (targetType == null)
                 {
                     error = $"Type '{typeData[1]}' not found";
@@ -59,7 +59,7 @@ namespace Oxide.Patcher.Patching.OxideDefinitions
                     return false;
                 }
 
-                TypeDefinition targetType = targetAssembly.MainModule.GetType($"{typeData[1]}`{genericTypeInstances.Count}");
+                TypeDefinition targetType = PatcherAssemblyResolver.FindType(targetAssembly.MainModule, $"{typeData[1]}`{genericTypeInstances.Count}");
                 if (targetType == null)
                 {
                     error = $"Type '{typeData[1]}' not found";
@@ -121,8 +121,8 @@ namespace Oxide.Patcher.Patching.OxideDefinitions
                 throw new InvalidOperationException();
             }
 
-            var targetAssembly = Path.Combine(project.TargetDirectory, $"{assemblyName}.dll");
-            return AssemblyDefinition.ReadAssembly(targetAssembly);
+            string targetAssembly = PatcherAssemblyResolver.FindAssemblyFile(project.TargetDirectory, assemblyName);
+            return AssemblyDefinition.ReadAssembly(targetAssembly, new ReaderParameters { AssemblyResolver = new PatcherAssemblyResolver(project.TargetDirectory), InMemory = true });
         }
     }
 }

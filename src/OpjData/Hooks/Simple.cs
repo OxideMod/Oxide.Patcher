@@ -87,12 +87,12 @@ namespace Oxide.Patcher.Hooks
             Instruction hookExpireDateAssignment = null;
             if (isDeprecated)
             {
-                hookExpireDate = weaver.AddVariable(original.Module.Import(Deprecation.RemovalDate.GetType()), "hookExpireDate");
+                hookExpireDate = weaver.AddVariable(original.Module.ImportReference(Deprecation.RemovalDate.GetType()), "hookExpireDate");
                 hookExpireDateAssignment = weaver.Add(Instruction.Create(OpCodes.Ldloca_S, hookExpireDate));
                 weaver.Add(Instruction.Create(OpCodes.Ldc_I4, Deprecation.RemovalDate.Year));
                 weaver.Add(Instruction.Create(OpCodes.Ldc_I4_S, (sbyte)Deprecation.RemovalDate.Month));
                 weaver.Add(Instruction.Create(OpCodes.Ldc_I4_S, (sbyte)Deprecation.RemovalDate.Day));
-                weaver.Add(Instruction.Create(OpCodes.Call, original.Module.Import(typeof(DateTime).GetConstructor(new[] { typeof(int), typeof(int), typeof(int) }))));
+                weaver.Add(Instruction.Create(OpCodes.Call, original.Module.ImportReference(typeof(DateTime).GetConstructor(new[] { typeof(int), typeof(int), typeof(int) }))));
             }
 
             // Load the hook name
@@ -108,7 +108,7 @@ namespace Oxide.Patcher.Hooks
             PushArgsArray(original, weaver, out int argCount, patcher);
 
             // Call the CallHook or CallDeprecatedHook method with the correct amount of arguments
-            weaver.Add(Instruction.Create(OpCodes.Call, original.Module.Import(callhookmethods[argCount])));
+            weaver.Add(Instruction.Create(OpCodes.Call, original.Module.ImportReference(callhookmethods[argCount])));
 
             // Deal with the return value
             DealWithReturnValue(original, null, weaver);
@@ -235,12 +235,12 @@ namespace Oxide.Patcher.Hooks
                     else if (arg == "true")
                     {
                         weaver.Add(Instruction.Create(OpCodes.Ldc_I4_1));
-                        weaver.Add(Instruction.Create(OpCodes.Box, method.Module.Import(typeof(bool))));
+                        weaver.Add(Instruction.Create(OpCodes.Box, method.Module.ImportReference(typeof(bool))));
                     }
                     else if (arg == "false")
                     {
                         weaver.Add(Instruction.Create(OpCodes.Ldc_I4_0));
-                        weaver.Add(Instruction.Create(OpCodes.Box, method.Module.Import(typeof(bool))));
+                        weaver.Add(Instruction.Create(OpCodes.Box, method.Module.ImportReference(typeof(bool))));
                     }
                     else if (arg[0] == 'p' || arg[0] == 'a')
                     {
@@ -617,7 +617,7 @@ namespace Oxide.Patcher.Hooks
             {
                 weaver.Add(arg.Module == originalMethod.Module
                     ? Instruction.Create(OpCodes.Box, arg.Resolve())
-                    : Instruction.Create(OpCodes.Box, originalMethod.Module.Import(arg.Resolve())));
+                    : Instruction.Create(OpCodes.Box, originalMethod.Module.ImportReference(arg.Resolve())));
             }
 
             return i >= 1;
@@ -665,7 +665,7 @@ namespace Oxide.Patcher.Hooks
 
                         weaver.Add(method.Module == originalMethod.Module
                             ? Instruction.Create(OpCodes.Callvirt, method)
-                            : Instruction.Create(OpCodes.Callvirt, originalMethod.Module.Import(method)));
+                            : Instruction.Create(OpCodes.Callvirt, originalMethod.Module.ImportReference(method)));
 
 
                         currentArg = method.ReturnType.Resolve();
@@ -687,7 +687,7 @@ namespace Oxide.Patcher.Hooks
 
                             weaver.Add(field.Module == originalMethod.Module
                                 ? Instruction.Create(OpCodes.Ldfld, field)
-                                : Instruction.Create(OpCodes.Ldfld, originalMethod.Module.Import(field)));
+                                : Instruction.Create(OpCodes.Ldfld, originalMethod.Module.ImportReference(field)));
                             currentArg = field.FieldType.Resolve();
 
                             return true;
@@ -706,7 +706,7 @@ namespace Oxide.Patcher.Hooks
 
                         weaver.Add(property.GetMethod.Module == originalMethod.Module
                             ? Instruction.Create(OpCodes.Callvirt, property.GetMethod)
-                            : Instruction.Create(OpCodes.Callvirt, originalMethod.Module.Import(property.GetMethod)));
+                            : Instruction.Create(OpCodes.Callvirt, originalMethod.Module.ImportReference(property.GetMethod)));
                         currentArg = property.PropertyType.Resolve();
 
                         return true;
@@ -715,10 +715,10 @@ namespace Oxide.Patcher.Hooks
 
                 if (currentArg.HasInterfaces)
                 {
-                    foreach (TypeReference intf in currentArg.Interfaces)
+                    foreach (InterfaceImplementation implementation in currentArg.Interfaces)
                     {
                         TypeDefinition previousArg = currentArg;
-                        currentArg = intf.Resolve();
+                        currentArg = implementation.InterfaceType.Resolve();
                         if (GetMember(weaver, originalMethod, ref currentArg, target, patcher))
                         {
                             return true;
@@ -735,8 +735,16 @@ namespace Oxide.Patcher.Hooks
                                              ?? Docs.DocsGenerator.TargetDirectory;
 
                     TypeReference baseType = currentArg.BaseType;
-                    AssemblyDefinition baseTypeAssembly = AssemblyDefinition.ReadAssembly($"{targetDirectory}\\{baseType.Scope.Name}{(baseType.Scope.Name.EndsWith(".dll") ? "" : ".dll")}");
-                    currentArg = baseTypeAssembly.MainModule.Types.Single(x => x.FullName == baseType.FullName);
+                    string baseTypePath = $"{targetDirectory}\\{baseType.Scope.Name}{(baseType.Scope.Name.EndsWith(".dll") ? "" : ".dll")}";
+                    if (System.IO.File.Exists(baseTypePath))
+                    {
+                        AssemblyDefinition baseTypeAssembly = AssemblyDefinition.ReadAssembly(baseTypePath, new ReaderParameters { AssemblyResolver = new PatcherAssemblyResolver(targetDirectory), InMemory = true });
+                        currentArg = baseTypeAssembly.MainModule.Types.Single(x => x.FullName == baseType.FullName);
+                    }
+                    else
+                    {
+                        currentArg = baseType.Resolve();
+                    }
                 }
                 else
                 {

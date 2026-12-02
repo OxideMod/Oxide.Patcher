@@ -358,10 +358,7 @@ namespace Oxide.Patcher.Patching
         /// <returns></returns>
         public VariableDefinition AddVariable(TypeReference type, string name = "")
         {
-            VariableDefinition def = new VariableDefinition(type)
-            {
-                Name = string.IsNullOrEmpty(name) ? $"OxideGen_{Variables.Count}" : name
-            };
+            VariableDefinition def = new VariableDefinition(type);
             Variables.Add(def);
             return def;
         }

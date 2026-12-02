@@ -38,8 +38,16 @@ namespace Oxide.Patcher.Common
         // Referenced assemblies are read fully into memory once per session: never locked on disk, never re-read per decompile
         internal static IAssemblyResolver GetResolver(string targetDirectory, MetadataFile mainFile)
         {
-            return ResolverCache.GetOrAdd(targetDirectory, dir => new CachingAssemblyResolver(
-                new UniversalAssemblyResolver(Path.Combine(dir, "resolver"), true, mainFile.DetectTargetFrameworkId(), mainFile.DetectRuntimePack(), PEStreamOptions.PrefetchEntireImage)));
+            return ResolverCache.GetOrAdd(targetDirectory, dir =>
+            {
+                UniversalAssemblyResolver resolver = new UniversalAssemblyResolver(Path.Combine(dir, "resolver"), true, mainFile.DetectTargetFrameworkId(), mainFile.DetectRuntimePack(), PEStreamOptions.PrefetchEntireImage);
+                foreach (string runtimeDirectory in Patching.PatcherAssemblyResolver.GetRuntimeDirectories(dir))
+                {
+                    resolver.AddSearchDirectory(runtimeDirectory);
+                }
+
+                return new CachingAssemblyResolver(resolver);
+            });
         }
 
         private sealed class CachingAssemblyResolver : IAssemblyResolver

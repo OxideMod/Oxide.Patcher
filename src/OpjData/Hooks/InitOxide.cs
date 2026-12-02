@@ -41,7 +41,7 @@ namespace Oxide.Patcher.Hooks
             }
 
             // Load the hook name
-            Instruction firstinjected = weaver.Add(Instruction.Create(OpCodes.Call, weaver.Module.Import(initoxidemethod)));
+            Instruction firstinjected = weaver.Add(Instruction.Create(OpCodes.Call, weaver.Module.ImportReference(initoxidemethod)));
 
             // Find all instructions which pointed to the existing and redirect them
             for (int i = 0; i < weaver.Instructions.Count; i++)

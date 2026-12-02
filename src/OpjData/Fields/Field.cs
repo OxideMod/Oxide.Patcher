@@ -89,7 +89,7 @@ namespace Oxide.Patcher.Fields
             }
 
             string targetAssemblyFile = Path.Combine(project.TargetDirectory, $"{assemblyName}.dll");
-            AssemblyDefinition targetAssembly = AssemblyDefinition.ReadAssembly(targetAssemblyFile);
+            AssemblyDefinition targetAssembly = AssemblyDefinition.ReadAssembly(targetAssemblyFile, new ReaderParameters { InMemory = true });
             TypeDefinition target = targetAssembly.MainModule.GetType(TypeName);
             if (target == null)
             {

@@ -74,7 +74,7 @@ namespace Oxide.Patcher
                 return;
             }
 
-            OxideAssembly = AssemblyDefinition.ReadAssembly(oxideFileName);
+            OxideAssembly = AssemblyDefinition.ReadAssembly(oxideFileName, new ReaderParameters { InMemory = true });
 
             if (args.Length == 0 || !Array.Exists(args, x => x == "-c"))
             {

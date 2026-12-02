@@ -26,9 +26,6 @@
     <Reference Include="ICSharpCode.TextEditor">
       <HintPath>Dependencies\ICSharpCode.TextEditor.dll</HintPath>
     </Reference>
-    <Reference Include="Mono.Cecil">
-      <HintPath>Dependencies\Mono.Cecil.dll</HintPath>
-    </Reference>
     <Reference Include="Newtonsoft.Json">
       <HintPath>Dependencies\NewtonsoftJson.dll</HintPath>
     </Reference>
@@ -211,6 +208,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="dnlib" Version="4.5.0" />
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
     <PackageReference Include="System.Resources.Extensions" Version="6.0.0" />
   </ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
