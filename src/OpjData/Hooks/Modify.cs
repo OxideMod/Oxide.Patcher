@@ -295,6 +295,22 @@ namespace Oxide.Patcher.Hooks
 
                     string fieldName = fieldData[1];
 
+                    if (patcher != null && TypeName == fieldName && method.DeclaringType.HasGenericParameters)
+                    {
+                        FieldDefinition ownField = method.DeclaringType.Fields.FirstOrDefault(f => f.Name.Equals(fieldData[2]));
+                        if (ownField != null)
+                        {
+                            GenericInstanceType ownType = new GenericInstanceType(method.DeclaringType);
+                            foreach (GenericParameter genericParameter in method.DeclaringType.GenericParameters)
+                            {
+                                ownType.GenericArguments.Add(genericParameter);
+                            }
+
+                            Instruction = Instruction.Create(opcode, new FieldReference(ownField.Name, ownField.FieldType, ownType));
+                            break;
+                        }
+                    }
+
                     TypeDefinition fieldType = TypeName == fieldName ? assembly.MainModule.GetType(fieldName) : GetType(fieldData[0], fieldName, patcher);
                     if (fieldType == null)
                     {

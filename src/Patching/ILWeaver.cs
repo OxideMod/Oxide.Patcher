@@ -593,6 +593,121 @@ namespace Oxide.Patcher.Patching
             }
         }
 
+        /// <summary>
+        /// Replaces each ret inside a try, catch or filter handler block with a leave to a single exit, as CoreCLR rejects a bare ret there (Mono tolerates it)
+        /// </summary>
+        /// <param name="method"></param>
+        /// <param name="unfixableReturns">Number of rets left in place because they sit in a finally, fault or filter expression block</param>
+        /// <returns>Number of rets moved out of a protected block</returns>
+        public static int LeaveProtectedRegionsBeforeReturning(MethodDefinition method, out int unfixableReturns)
+        {
+            unfixableReturns = 0;
+            MethodBody body = method.Body;
+            if (body == null || body.ExceptionHandlers.Count == 0)
+            {
+                return 0;
+            }
+
+            IList<Instruction> instructions = body.Instructions;
+            List<Instruction> returns = new List<Instruction>();
+            for (int i = 0; i < instructions.Count; i++)
+            {
+                if (instructions[i].OpCode != OpCodes.Ret)
+                {
+                    continue;
+                }
+
+                bool canLeave = false, mustStay = false;
+                foreach (ExceptionHandler handler in body.ExceptionHandlers)
+                {
+                    int handlerStart = instructions.IndexOf(handler.HandlerStart);
+                    int handlerEnd = handler.HandlerEnd == null ? instructions.Count : instructions.IndexOf(handler.HandlerEnd);
+                    if (i >= instructions.IndexOf(handler.TryStart) && i < instructions.IndexOf(handler.TryEnd))
+                    {
+                        canLeave = true;
+                    }
+                    else if (i >= handlerStart && i < handlerEnd)
+                    {
+                        if (handler.HandlerType == ExceptionHandlerType.Catch || handler.HandlerType == ExceptionHandlerType.Filter)
+                        {
+                            canLeave = true;
+                        }
+                        else
+                        {
+                            mustStay = true;
+                        }
+                    }
+                    else if (handler.FilterStart != null && i >= instructions.IndexOf(handler.FilterStart) && i < handlerStart)
+                    {
+                        mustStay = true;
+                    }
+                }
+
+                if (mustStay)
+                {
+                    unfixableReturns++;
+                }
+                else if (canLeave)
+                {
+                    returns.Add(instructions[i]);
+                }
+            }
+
+            if (returns.Count == 0)
+            {
+                return 0;
+            }
+
+            bool isVoid = method.ReturnType.MetadataType == MetadataType.Void;
+            VariableDefinition result = null;
+            Instruction exit = Instruction.Create(OpCodes.Ret);
+            Instruction exitStart = exit;
+            if (!isVoid)
+            {
+                result = new VariableDefinition(method.ReturnType);
+                body.Variables.Add(result);
+                body.InitLocals = true;
+                exitStart = Instruction.Create(OpCodes.Ldloc, result);
+            }
+
+            foreach (ExceptionHandler handler in body.ExceptionHandlers)
+            {
+                if (handler.HandlerEnd == null)
+                {
+                    handler.HandlerEnd = exitStart;
+                }
+            }
+
+            foreach (Instruction ret in returns)
+            {
+                if (isVoid)
+                {
+                    ret.OpCode = OpCodes.Leave;
+                    ret.Operand = exitStart;
+                }
+                else
+                {
+                    ret.OpCode = OpCodes.Stloc;
+                    ret.Operand = result;
+                    instructions.Insert(instructions.IndexOf(ret) + 1, Instruction.Create(OpCodes.Leave, exitStart));
+                }
+            }
+
+            if (!isVoid)
+            {
+                instructions.Add(exitStart);
+            }
+
+            instructions.Add(exit);
+
+            foreach (Instruction instruction in instructions)
+            {
+                instruction.OpCode = LongSubstituteOf(instruction.OpCode);
+            }
+
+            return returns.Count;
+        }
+
         public override string ToString()
         {
             StringBuilder sb = new StringBuilder();

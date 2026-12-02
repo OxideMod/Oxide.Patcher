@@ -52,6 +52,8 @@ namespace Oxide.Patcher.Patching
             Directory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
         }
 
+        private readonly HashSet<MethodDefinition> _hookedMethods = new HashSet<MethodDefinition>();
+
         /// <summary>
         /// Gets the correct Assembly FilePath
         /// </summary>
@@ -168,9 +170,27 @@ namespace Oxide.Patcher.Patching
                 Dictionary<Hook, Hook> cloneHooks = manifest.Hooks.Where(hook => hook.BaseHook != null).ToDictionary(hook => hook.BaseHook);
 
                 // Loop each hook
+                _hookedMethods.Clear();
                 foreach (Hook hook in manifest.Hooks)
                 {
                     InjectHook(hook, assembly, baseHooks, cloneHooks);
+                }
+
+                if (assembly.MainModule.AssemblyReferences.Any(reference => reference.Name == "System.Runtime"))
+                {
+                    foreach (MethodDefinition hooked in _hookedMethods)
+                    {
+                        int fixedReturns = ILWeaver.LeaveProtectedRegionsBeforeReturning(hooked, out int unfixableReturns);
+                        if (fixedReturns > 0)
+                        {
+                            Log("Moved {0} early return(s) out of a protected block in {1}::{2}", fixedReturns, hooked.DeclaringType.FullName, hooked.Name);
+                        }
+
+                        if (unfixableReturns > 0)
+                        {
+                            Log("Could not move {0} return(s) out of a finally, fault or filter block in {1}::{2}, CoreCLR will reject the method", unfixableReturns, hooked.DeclaringType.FullName, hooked.Name);
+                        }
+                    }
                 }
 
                 // Loop each access modifier
@@ -261,6 +281,7 @@ namespace Oxide.Patcher.Patching
                 if (hook.PreparePatch(method, weaver, this) && hook.ApplyPatch(method, weaver, this))
                 {
                     weaver.Apply(method.Body);
+                    _hookedMethods.Add(method);
 
                     Hook baseHook = hook;
                     if (baseHook.BaseHook != null)
