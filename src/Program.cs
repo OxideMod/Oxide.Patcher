@@ -26,34 +26,10 @@ namespace Oxide.Patcher
 
         private const int ATTACH_PARENT_PROCESS = -1;
 
-        static Program()
-        {
-            AppDomain.CurrentDomain.AssemblyResolve += (sender, args1) =>
-            {
-                string resourceName = $"Oxide.Patcher.Dependencies.{new AssemblyName(args1.Name).Name}.dll";
-                if (resourceName.Contains("resources.dll"))
-                {
-                    return null;
-                }
-
-                using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName))
-                {
-                    if (stream == null)
-                    {
-                        return null;
-                    }
-                    byte[] assemblyData = new byte[stream.Length];
-                    stream.Read(assemblyData, 0, assemblyData.Length);
-                    return Assembly.Load(assemblyData);
-                }
-            };
-        }
-
         /// <summary>
         /// The main entry point for the application.
         /// </summary>
-        [STAThread]
-        private static void Main(string[] args)
+        internal static void Run(string[] args)
         {
             Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
 
