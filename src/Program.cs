@@ -93,6 +93,8 @@ namespace Oxide.Patcher
             bool unflagAll = false;
             bool skipPatch = false;
             bool verify = false;
+            bool strict = false;
+            bool failed = false;
             string targetOverride = string.Empty;
             string docsOutputFile = string.Empty;
 
@@ -114,6 +116,12 @@ namespace Oxide.Patcher
 
                 if (arg.StartsWith("-c"))
                 {
+                    continue;
+                }
+
+                if (arg == "-strict")
+                {
+                    strict = true;
                     continue;
                 }
 
@@ -231,10 +239,16 @@ namespace Oxide.Patcher
                     Patching.Patcher patcher = new Patching.Patcher(PatchProject, true);
                     patcher.Patch();
                     Console.WriteLine("Finished patching.");
+                    if (patcher.Problems > 0)
+                    {
+                        Console.WriteLine("{0} patch(es) were skipped or failed.", patcher.Problems);
+                        failed = true;
+                    }
                 }
                 catch (Exception e)
                 {
                     Console.WriteLine("There was an error while patching: {0}", e);
+                    failed = true;
                 }
             }
 
@@ -250,6 +264,11 @@ namespace Oxide.Patcher
                 {
                     Console.WriteLine($"Failed to generate docs data file, {e}");
                 }
+            }
+
+            if (strict && failed)
+            {
+                Environment.ExitCode = 1;
             }
 
             Console.WriteLine("Press Enter to continue...");

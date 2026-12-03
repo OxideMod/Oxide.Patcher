@@ -70,6 +70,11 @@ namespace Oxide.Patcher.Patching
         }
 
         /// <summary>
+        /// Gets the number of patches that were skipped or failed
+        /// </summary>
+        public int Problems { get; private set; }
+
+        /// <summary>
         /// Logs to console / window output and to log file
         /// </summary>
         /// <param name="format"></param>
@@ -86,6 +91,17 @@ namespace Oxide.Patcher.Patching
             {
                 OnLogMessage?.Invoke(line);
             }
+        }
+
+        /// <summary>
+        /// Logs a patch that was skipped or failed and counts it
+        /// </summary>
+        /// <param name="format"></param>
+        /// <param name="args"></param>
+        private void LogProblem(string format, params object[] args)
+        {
+            Problems++;
+            Log(format, args);
         }
 
         /// <summary>
@@ -189,7 +205,7 @@ namespace Oxide.Patcher.Patching
 
                         if (unfixableReturns > 0)
                         {
-                            Log("Could not move {0} return(s) out of a finally, fault or filter block in {1}::{2}, CoreCLR will reject the method", unfixableReturns, hooked.DeclaringType.FullName, hooked.Name);
+                            LogProblem("Could not move {0} return(s) out of a finally, fault or filter block in {1}::{2}, CoreCLR will reject the method", unfixableReturns, hooked.DeclaringType.FullName, hooked.Name);
                         }
                     }
                 }
@@ -260,14 +276,14 @@ namespace Oxide.Patcher.Patching
             // Check if it's flagged
             if (hook.BaseHook != null && hook.BaseHook.Flagged)
             {
-                Log("Ignored hook {0} as its base hook {1} is flagged", hook.Name, hook.BaseHook.Name);
+                LogProblem("Ignored hook {0} as its base hook {1} is flagged", hook.Name, hook.BaseHook.Name);
                 return;
             }
 
             if (hook.Flagged)
             {
                 // Log
-                Log("Ignored hook {0} as it is flagged", hook.Name);
+                LogProblem("Ignored hook {0} as it is flagged", hook.Name);
                 return;
             }
 
@@ -305,14 +321,14 @@ namespace Oxide.Patcher.Patching
                 }
                 else
                 {
-                    Log("Failed to apply hook {0}, invalid injection index specified!", hook.Name);
+                    LogProblem("Failed to apply hook {0}, invalid injection index specified!", hook.Name);
                     hook.Flagged = true;
                     hook.FlagReason = "Invalid injection index.";
                 }
             }
             catch (Exception ex)
             {
-                Log("Failed to apply hook {0}", hook.Name);
+                LogProblem("Failed to apply hook {0}", hook.Name);
                 Log(ex.ToString());
             }
         }
@@ -324,19 +340,19 @@ namespace Oxide.Patcher.Patching
             {
                 if (field.Flagged)
                 {
-                    Log($"Ignored adding field {field.TypeName}::{field.Name} as it is flagged");
+                    LogProblem($"Ignored adding field {field.TypeName}::{field.Name} as it is flagged");
                     continue;
                 }
 
                 if (string.IsNullOrEmpty(field.FieldType))
                 {
-                    Log($"Ignored adding field {field.TypeName}::{field.Name} as it has no target type");
+                    LogProblem($"Ignored adding field {field.TypeName}::{field.Name} as it has no target type");
                     continue;
                 }
 
                 if (!OxideDefinitions.OxideDefinitions.TryParseType(field.FieldType, out OxideTypeDefinition def, out string error))
                 {
-                    Log($"Failed to add field {field.TypeName}::{field.Name}, {error}");
+                    LogProblem($"Failed to add field {field.TypeName}::{field.Name}, {error}");
                     continue;
                 }
 
@@ -356,7 +372,7 @@ namespace Oxide.Patcher.Patching
             if (modifier.Flagged)
             {
                 // Log
-                Log($"Ignored modifier changes to {modifier.Name} as it is flagged");
+                LogProblem($"Ignored modifier changes to {modifier.Name} as it is flagged");
                 return;
             }
 
